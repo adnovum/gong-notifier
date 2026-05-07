@@ -9,10 +9,10 @@ import java.io.IOException;
 
 public class GithubClient {
 
-	public void updateCommitStatus(String repo, String revision, BaseEvent event,
+	public void updateCommitStatus(String apiUrl, String repo, String revision, BaseEvent event,
 								   String context, String urlToPipeline, String authToken) throws GithubException {
 		try {
-			GitHub gh = GitHub.connectUsingOAuth(authToken);
+			GitHub gh = GitHub.connectUsingOAuth(apiUrl, authToken);
 			GHRepository ghRepo = gh.getRepository(repo);
 			ghRepo.createCommitStatus(revision, toCommitStatus(event), urlToPipeline, "", context);
 		} catch (IOException e) {

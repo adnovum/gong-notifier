@@ -1,6 +1,9 @@
 package ch.adnovum.gong.notifier.github.status;
 
 import java.io.File;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import ch.adnovum.gong.notifier.GongNotifierPluginBase;
 import ch.adnovum.gong.notifier.go.api.GoServerApi;
@@ -38,6 +41,10 @@ public class GithubStatusPlugin extends GongNotifierPluginBase {
 		SecretDecryptService decSrv = new SecretDecryptService(new File(settings.getCipherKeyFile()));
 		GithubClient ghClient = new GithubClient();
 
-		addListener(new GithubStatusNotificationListener(srv, decSrv, ghClient, settings.getServerDisplayUrl()));
+		List<String> githubUrls = Arrays.stream(settings.getGithubUrls().split(","))
+			.map(String::trim)
+			.collect(Collectors.toList());
+
+		addListener(new GithubStatusNotificationListener(srv, decSrv, ghClient, settings.getServerDisplayUrl(), githubUrls));
 	}
 }

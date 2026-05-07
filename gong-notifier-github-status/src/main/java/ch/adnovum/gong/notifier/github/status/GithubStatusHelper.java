@@ -43,15 +43,17 @@ public class GithubStatusHelper {
 		private GithubMaterialType materialType;
 		private String url;
 		private String revision;
+		private String apiUrl;
 
 		public GithubInfo() {
 			// Default
 		}
 
-		GithubInfo(GithubMaterialType materialType, String url, String revision) {
+		GithubInfo(GithubMaterialType materialType, String url, String revision, String apiUrl) {
 			this.materialType = materialType;
 			this.url = url;
 			this.revision = revision;
+			this.apiUrl = apiUrl;
 		}
 
 		public String getUrl() {
@@ -65,6 +67,10 @@ public class GithubStatusHelper {
 		public GithubMaterialType getMaterialType() {
 			return materialType;
 		}
+
+		public String getApiUrl() {
+			return apiUrl;
+		}
 	}
 
 	public enum GithubMaterialType {
@@ -72,17 +78,17 @@ public class GithubStatusHelper {
 		PR
 	}
 
-	public static GithubInfo getGithubInfo(StageStateChange stateChange) {
-		return findGithubBuildCause(stateChange)
+	public static GithubInfo getGithubInfo(StageStateChange stateChange, List<String> githubUrls) {
+		return findGithubBuildCause(stateChange, githubUrls)
 				.map(GithubStatusHelper::toGithubInfo)
 				.orElse(null);
 	}
 
-	private static Optional<StageStateChange.BuildCause> findGithubBuildCause(StageStateChange stateChange) {
+	private static Optional<StageStateChange.BuildCause> findGithubBuildCause(StageStateChange stateChange, List<String> githubUrls) {
 		return stateChange.pipeline.buildCause.stream()
 				.filter(c -> isValidMaterial(c.material))
 				.filter(c -> c.material.configuration.url != null &&
-						c.material.configuration.url.contains(EXPECTED_GITHUB_PAGE))
+						githubUrls.stream().anyMatch(u -> c.material.configuration.url.contains(u)))
 				.findFirst();
 	}
 
@@ -96,6 +102,7 @@ public class GithubStatusHelper {
 		info.url = cause.material.configuration.url;
 		info.revision = cause.modifications == null || cause.modifications.isEmpty() ? null :
 				cause.modifications.get(0).revision;
+		info.apiUrl = getApiUrlFromCloneUrl(info.url);
 		return info;
 	}
 
@@ -124,6 +131,35 @@ public class GithubStatusHelper {
 		}
 
 		return user + "/" + repo;
+	}
+
+	public static String getApiUrlFromCloneUrl(String gitUrl) {
+		// Formats:
+		//  1) https://github.com/adnovum/gong-notifier.git
+		//  2) git@github.com:adnovum/gong-notifier.git
+		if (gitUrl == null) {
+			return null;
+		}
+
+		String host;
+		if (gitUrl.contains("://")) {
+			// Format 1: https://hostname/...
+			String afterScheme = gitUrl.substring(gitUrl.indexOf("://") + 3);
+			host = afterScheme.split("/")[0];
+		} else if (gitUrl.contains("@")) {
+			// Format 2: user@hostname:...
+			String afterAt = gitUrl.substring(gitUrl.indexOf('@') + 1);
+			host = afterAt.split(":")[0];
+		} else {
+			return null;
+		}
+
+		if ("github.com".equals(host)) {
+			return "https://api.github.com";
+		}
+		else {
+			return "https://" + host + "/api/v3";
+		}
 	}
 
 	public static Optional<EnvironmentVariable> fetchAccessTokenVariable(StageStateChange stateChange, GithubInfo ghInfo,

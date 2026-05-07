@@ -1,5 +1,7 @@
 package ch.adnovum.gong.notifier.github.status;
 
+import java.util.List;
+
 import ch.adnovum.gong.notifier.NotificationListener;
 import ch.adnovum.gong.notifier.events.BaseEvent;
 import ch.adnovum.gong.notifier.github.status.GithubStatusHelper.GithubInfo;
@@ -19,18 +21,20 @@ public class GithubStatusNotificationListener implements NotificationListener {
 	private final SecretDecryptService decryptService;
 	private final GithubClient githubClient;
 	private final String serverDisplayUrl;
+	private final List<String> gitHubUrls;
 
 	public GithubStatusNotificationListener(ConfigService cfgService, SecretDecryptService decryptService,
-											  GithubClient githubClient, String serverDisplayUrl) {
+											  GithubClient githubClient, String serverDisplayUrl, List<String> gitHubUrls) {
 		this.cfgService = cfgService;
 		this.decryptService = decryptService;
 		this.githubClient = githubClient;
 		this.serverDisplayUrl = serverDisplayUrl;
+		this.gitHubUrls = gitHubUrls;
 	}
 
 	@Override
 	public void handle(BaseEvent event, StageStateChange stateChange) {
-		GithubInfo ghInfo = GithubStatusHelper.getGithubInfo(stateChange);
+		GithubInfo ghInfo = GithubStatusHelper.getGithubInfo(stateChange, gitHubUrls);
 		if (ghInfo == null) {
 			LOGGER.debug(pipelineLogPrefix(stateChange) + "does not have a Github material. Skipping.");
 			return;
@@ -71,10 +75,11 @@ public class GithubStatusNotificationListener implements NotificationListener {
 				". Auth token: " + authToken.substring(0,2) + "..." + authToken.substring(authToken.length() - 2) +
 				". Github repo: " + repo +
 				". Revision: " + ghInfo.getRevision() +
-				". Url to pipeline: " + urlToPipeline);
+				". Url to pipeline: " + urlToPipeline +
+				". API Url: " + ghInfo.getApiUrl());
 
 		try {
-			githubClient.updateCommitStatus(repo, ghInfo.getRevision(), event, context,	urlToPipeline, authToken);
+			githubClient.updateCommitStatus(ghInfo.getApiUrl(), repo, ghInfo.getRevision(), event, context,	urlToPipeline, authToken);
 		} catch (GithubClient.GithubException e) {
 			LOGGER.error(pipelineLogPrefix(stateChange) + "could not update Github commit status", e);
 		}
